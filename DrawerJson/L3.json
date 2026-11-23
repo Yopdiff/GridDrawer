@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "drawer": {
+    "width": 580,
+    "depth": 600
+  },
+  "defaults": {
+    "height": 40,
+    "wall": 2,
+    "r": 4,
+    "cover_width": 32,
+    "cover_width_short": 26,
+    "short_depth_below": 45
+  },
+  "columns": [
+    {
+      "name": "Col 1",
+      "width": 90,
+      "boxes": [
+        {
+          "depth": 58.5,
+          "qty": 1
+        },
+        {
+          "depth": 43.5,
+          "qty": 8
+        },
+        {
+          "depth": 95,
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "name": "Col 2",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 84,
+          "qty": 1
+        },
+        {
+          "depth": 96,
+          "qty": 2
+        },
+        {
+          "depth": 145,
+          "qty": 1
+        },
+        {
+          "depth": 157.5,
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "name": "Col 3",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 135,
+          "qty": 1
+        },
+        {
+          "depth": 99,
+          "qty": 2
+        },
+        {
+          "depth": 111.5,
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "name": "Col 4",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 84,
+          "qty": 1
+        },
+        {
+          "depth": 96,
+          "qty": 1
+        },
+        {
+          "depth": 145,
+          "qty": 1
+        },
+        {
+          "depth": 99,
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "name": "Col 5",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 92.5,
+          "qty": 2
+        },
+        {
+          "depth": 124.5,
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "name": "Col 6",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 117.5,
+          "qty": 2
+        },
+        {
+          "depth": 107.5,
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "name": "Col 7",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 171.5,
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "name": "Col 8",
+      "width": 90,
+      "boxes": [
+        {
+          "depth": 170,
+          "qty": 2
+        },
+        {
+          "depth": 127,
+          "qty": 2
+        }
+      ]
+    }
+  ]
+}

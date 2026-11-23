@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "drawer": {
+    "width": 580,
+    "depth": 580
+  },
+  "defaults": {
+    "height": 40,
+    "wall": 2,
+    "r": 4,
+    "cover_width": 32,
+    "cover_width_short": 26,
+    "short_depth_below": 45
+  },
+  "columns": [
+    {
+      "name": "Col 1",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 58.5,
+          "qty": 1
+        },
+        {
+          "depth": 69.5,
+          "qty": 3
+        },
+        {
+          "depth": 95.5,
+          "qty": 2
+        },
+        {
+          "depth": 87.5,
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "name": "Col 2",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 58.5,
+          "qty": 1
+        },
+        {
+          "depth": 95.5,
+          "qty": 4
+        },
+        {
+          "depth": 116.5,
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "name": "Col 3",
+      "width": 62.5,
+      "boxes": [
+        {
+          "depth": 135.5,
+          "qty": 1
+        }
+      ]
+    }
+  ]
+}
