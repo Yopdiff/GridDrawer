@@ -156,6 +156,7 @@ Pydantic v2 models; the JSON below is also the project save-file format.
 ```jsonc
 {
   "version": 1,
+  "name": "L5",                                      // optional; page title and file-name prefix
   "drawer":   { "width": 580, "depth": 580 },       // mm; frame and leftover display only
   "defaults": { "height": 40, "wall": 2, "r": 4,
                 "cover_width": 32,                    // normal cover
@@ -334,9 +335,11 @@ The seed project with default settings produces no errors.
 * `merge_translated_stls(source_dir, placements, target, cache)` writes one binary STL per bed with every box
   moved to its place (and rotated when `rotated`). Each source STL is parsed once per slice run.
 * `slice_beds(arrangement, build_dir, output_dir, exe, ...)` runs, per bed:
-  `prusa-slicer-console --export-gcode --dont-arrange --output bed-N.bgcode --print-profile P
+  `prusa-slicer-console --export-gcode --dont-arrange --output NAME-bed-N.bgcode --print-profile P
   --printer-profile R --fill-density 15% --fill-pattern grid --nozzle-diameter 0.4 [support flags] [brim flags]
-  --material-profile M --binary-gcode[=0] bed-N.stl`.
+  --material-profile M --binary-gcode[=0] NAME-bed-N.stl`.
+  `NAME` is the drawer name passed as `name` (made safe by `core.naming.file_label`); without a name the
+  files are plain `bed-N`.
   Supports on (the GUI's "Supports: Everywhere"): `--support-material --support-material-auto
   --support-material-buildplate-only=0 --support-material-style snug`. `--support-material-auto` is required:
   the MK4S print profiles set `support_material_auto = 0`, which means "for support enforcers only", so
@@ -349,7 +352,7 @@ The seed project with default settings produces no errors.
   `Generic PLA @MK4S HF0.4`, supports on, binary G-code on, 5 mm outer brim. Timeout 900 s per bed.
 * Two beds are sliced at a time (`workers=2`); `on_progress` is called as each bed finishes and the returned
   items are sorted by bed number. A bed succeeds only if the exit code is 0 and the output file is non-empty.
-* **Output:** `output/slices/<YYYYmmdd-HHMMSS>/` with `bed-N.stl` and `bed-N.bgcode` (or `.gcode`).
+* **Output:** `output/slices/<YYYYmmdd-HHMMSS>/` with `NAME-bed-N.stl` and `NAME-bed-N.bgcode` (or `.gcode`).
 
 ### 5.6 Naming and packaging
 
@@ -376,10 +379,13 @@ sends the project on each call. State is lost when the server restarts; files st
 | `POST /api/build` | `{project, options: {workers, fn, force, include_scad}}`; 422 on validation errors, missing OpenSCAD, or a build already running; starts a background build |
 | `GET /api/build` | Latest build: `{state: idle\|running\|done\|failed, done, total, items: [{filename, status, seconds, log}], error?}` |
 | `GET /api/build/files/{filename}` | One STL (attachment) |
-| `GET /api/build/zip?include_scad=` | The ZIP |
-| `POST /api/slice` | `{arrangement, options: {print_profile, printer_profile, material_profile, supports, binary_gcode, brim_width}}`; 422 unless the latest build is `done`, PrusaSlicer is found and the arrangement has beds |
+| `GET /api/build/zip?include_scad=&name=` | The ZIP, downloaded as `NAME-stl.zip` |
+| `POST /api/slice` | `{arrangement, options: {print_profile, printer_profile, material_profile, supports, binary_gcode, brim_width, name}}`; 422 unless the latest build is `done`, PrusaSlicer is found and the arrangement has beds |
 | `GET /api/slice` | Latest slice run: `{state, done, total, items: [{bed, filename, status, seconds, returncode, command, stdout, stderr, log}], error?}` |
-| `GET /api/slice/debug` | Plain-text log of the latest slice run (attachment) |
+| `POST /api/folder` | `{folder}` -> `{folder}` (absolute, resolved); 422 if it is empty, relative or missing |
+| `POST /api/folder/browse` | `{initial}` -> `{folder}` or `{folder: null}` if cancelled; opens the system folder picker on the server's screen |
+| `POST /api/project/save` | `{project, folder, overwrite}` -> `{path}`; 409 `{exists, path}` if the file exists and `overwrite` is false; 422 for a bad folder or project |
+| `GET /api/slice/debug?name=` | Plain-text log of the latest slice run (attachment) |
 | `GET /api/slice/files/{filename}` | One `.gcode` or `.bgcode` file (attachment) |
 
 Item `status` is `done`, `cached` (builds only) or `failed`. Progress is live for both builds and slices:
@@ -395,7 +401,7 @@ the expected extension. The server binds to `127.0.0.1`; no auth, no CORS. API e
 
 ```
 ┌ Sidebar ───────────────┐ ┌ Main ─────────────────────────────────────────────┐
-│ GridDrawer             │ │ Your drawer   [chips: boxes, sizes, width used]   │
+│ GridDrawer             │ │ [drawer name] [chips: boxes, sizes, width used]   │
 │ tool pills             │ │                                  [+ Add column]   │
 │ Load example / Clear   │ │ ┌ drawer preview card ──────────────────────────┐ │
 │ Save / Open project    │ │ │ column heads: name, width, +, x               │ │
@@ -465,7 +471,23 @@ asks for the executable path and sends it to the matching `PUT` route.
 * After a reload the project is restored; the last build's file list is shown again if the server still has
   it and it matches the project.
 * **Load example** and **Clear** ask for confirmation when the drawer is not empty. **Save project** downloads
-  `griddrawer-project.json`; **Open project** loads one after the server accepts it.
+  `NAME.json` (`griddrawer-project.json` when unnamed); **Open project** loads one after the server accepts
+  it, naming an unnamed project after its file (`L5.json` -> `L5`). **Load example** names it `Example`.
+* **Save folder:** the gear beside **Save project** opens a dialog for a folder path. **Browse…** calls
+  `POST /api/folder/browse`, which shows the system folder picker (tkinter, in a child process) on this PC;
+  a chosen folder is applied at once. A typed path is checked by
+  `POST /api/folder` and kept in `localStorage` (`griddrawer.saveFolder`). With a folder set, Save project calls
+  `POST /api/project/save`, which writes `NAME.json` there (`core/storage.py`); a 409 means the file exists, and
+  the page asks before resending with `overwrite`, except when replacing the file it saved last. No folder:
+  browser download as before.
+* **Drawer name:** the page title is an input that looks like a heading. Click to edit, Enter or click away to
+  keep, Esc to undo. It is autosaved, sets the browser tab title, and does not mark anything out of date.
+  Downloads use it: `NAME-stl.zip`, `NAME-bed-N.bgcode`, `NAME-slice-debug.txt`.
+* **Quick-pick sizes:** the add-box and column dialogs show size buttons under the number field: the common
+  sizes (`COMMON_DEPTHS`, `COMMON_WIDTHS` in `app.js`) plus sizes already in this drawer (highlighted).
+  A click fills the field and moves to the next one; sizes larger than the free space are disabled.
+* **Standard heights:** buttons under the sidebar's Height field (`STANDARD_HEIGHTS`: 40, 64.5, 90.5, 105.5)
+  set the box height as if it were typed; the current height is highlighted. Any other height can still be typed.
 * Failed files show their log in a collapsible block. No external network requests; system fonts only.
 
 ---
@@ -506,6 +528,13 @@ All tests use the seed project or small hand-made STLs; none needs OpenSCAD or P
 12. **Row end:** two 115 mm boxes with a 10 mm gap fill the 240 mm usable width in one row.
 13. **Near-bed-size box:** a 235 × 195 mm box is placed, not dropped.
 14. **Spacing:** the seed drawer packs onto 9 beds and every pair of boxes on a bed is at least `gap` apart.
+15. **File labels:** reserved characters become `_`, Korean is kept, empty falls back, long names cut to 60.
+16. **Named G-code:** with `name="L5"` slices are `L5-bed-1.bgcode`, ...; without it `bed-1.bgcode`.
+17. **Project name:** optional, defaults to empty.
+18. **Save into folder:** writes `NAME.json`, refuses to replace without `overwrite`, rejects empty, relative and
+    missing folders and invalid projects.
+19. **Folder picker:** returns the chosen folder, `None` on cancel, starts in an existing folder only, and
+    raises `SaveError` if the picker fails.
 
 Not covered by tests: the HTTP routes, the ZIP, failure isolation in a build, and a real OpenSCAD compile.
 

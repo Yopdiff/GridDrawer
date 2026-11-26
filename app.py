@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -15,6 +16,8 @@ from core.builder import build, find_openscad, get_version, plan
 from core.arrangement import arrange
 from core.layout import stats
 from core.models import Project
+from core.naming import file_label
+from core.storage import SaveError, pick_folder, resolve_folder, save_project
 from core.packaging import make_zip
 from core.slicer import find_prusaslicer, get_version as get_prusaslicer_version, slice_beds
 from core.validation import validate
@@ -46,9 +49,21 @@ def supports_manifold(version: str | None) -> bool:
     return bool(year and int(year.group(1)) >= 2024)
 
 
+@app.middleware("http")
+async def revalidate_page_files(request, call_next):
+    # The page and its scripts change with the app; make the browser check instead of reusing an old copy.
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    # Version the script and stylesheet by their modification time, so an edit always loads fresh.
+    return re.sub(r"(/static/(app\.js|style\.css))\?v=\w+",
+                  lambda m: f"{m.group(1)}?v={int((ROOT / 'web' / m.group(2)).stat().st_mtime)}", html)
 
 
 @app.get("/api/example")
@@ -78,6 +93,41 @@ def prusaslicer_path(payload: dict):
 def openscad_path(payload: dict):
     state["exe"] = find_openscad(payload.get("path"))
     return status()
+
+
+@app.post("/api/folder")
+def check_folder(payload: dict):
+    try:
+        return {"folder": str(resolve_folder(str(payload.get("folder", ""))))}
+    except SaveError as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@app.post("/api/folder/browse")
+def browse_folder(payload: dict):
+    # The app runs on this PC, so the system folder picker opens on the user's own screen.
+    try:
+        return {"folder": pick_folder(str(payload.get("initial", "")))}
+    except SaveError as exc:
+        raise HTTPException(500, detail=str(exc))
+    except subprocess.TimeoutExpired:
+        raise HTTPException(408, detail="The folder picker was left open too long.")
+
+
+@app.post("/api/project/save")
+def save_project_api(payload: dict):
+    try:
+        path = save_project(payload.get("project") or {}, str(payload.get("folder", "")),
+                            overwrite=bool(payload.get("overwrite", False)))
+    except FileExistsError as exc:
+        raise HTTPException(409, detail={"exists": True, "path": str(exc)})
+    except SaveError as exc:
+        raise HTTPException(422, detail=str(exc))
+    except ValueError as exc:  # pydantic: not a valid project
+        raise HTTPException(422, detail=f"Not a valid project: {exc}")
+    except OSError as exc:
+        raise HTTPException(500, detail=f"Could not write the file: {exc}")
+    return {"path": str(path)}
 
 
 @app.post("/api/validate")
@@ -180,6 +230,7 @@ def slice_api(payload: dict):
                 binary_gcode=bool(options.get("binary_gcode", True)),
                 brim_width=max(0.0, float(options.get("brim_width", 5))),
                 on_progress=on_progress,
+                name=file_label(str(options.get("name", ""))),
             )
             state["slice"] = {key: value for key, value in result.items() if key != "output_dir"}
             state["slice_dir"] = result["output_dir"]
@@ -196,8 +247,14 @@ def slice_status():
     return state["slice"]
 
 
+def content_disposition(filename: str) -> str:
+    """Attachment header that keeps non-ASCII (e.g. Korean) drawer names intact."""
+    ascii_name = filename.encode("ascii", "replace").decode().replace("?", "_")
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
 @app.get("/api/slice/debug")
-def slice_debug():
+def slice_debug(name: str = ""):
     if not state["slice"].get("items"):
         raise HTTPException(404, detail="No slice diagnostics available")
     lines = ["GridDrawer slice diagnostics", f"state: {state['slice'].get('state')}"]
@@ -213,7 +270,7 @@ def slice_debug():
             "error:", item.get("log", "") if item.get("returncode") is None else "",
         ]
     return Response("\n".join(lines), media_type="text/plain", headers={
-        "Content-Disposition": "attachment; filename=grid-drawer-slice-debug.txt",
+        "Content-Disposition": content_disposition(f"{file_label(name, 'grid-drawer')}-slice-debug.txt"),
     })
 
 
@@ -236,11 +293,12 @@ def download_file(filename: str):
 
 
 @app.get("/api/build/zip")
-def download_zip(include_scad: bool = False):
+def download_zip(include_scad: bool = False, name: str = ""):
     if not state["run_dir"]:
         raise HTTPException(404, detail="No build available")
     data = make_zip(Path(state["run_dir"]), include_scad)
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": "attachment; filename=grid-drawer.zip"})
+    filename = f"{file_label(name, 'grid-drawer')}-stl.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": content_disposition(filename)})
 
 
 if __name__ == "__main__":

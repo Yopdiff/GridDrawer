@@ -33,6 +33,7 @@ class Defaults(BaseModel):
 class Project(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = 1
+    name: str = ""  # shown as the page title; prefixes download and G-code file names
     drawer: Drawer
     defaults: Defaults = Defaults()
     columns: list[Column] = Field(default_factory=list)

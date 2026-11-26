@@ -64,11 +64,16 @@ Click **Load example** to see a finished drawer (6 columns, 42 boxes, 19 differe
 
 All sizes are in millimetres.
 
+- **Name the drawer:** click the title above the drawer ("Untitled drawer") and type, like renaming a
+  document. Press Enter to keep it or Esc to undo. Downloaded files start with this name, for example
+  `L5-bed-1.bgcode`, `L5-stl.zip` and `L5.json`, so there is nothing to rename afterwards.
 - **Drawer size:** set the width and depth in the sidebar.
 - **Add a column:** click **+ Add column**, or the dashed slot in the empty part of the drawer. A column's
   width is the length of every box in it.
 - **Add boxes:** click the dashed **+ Add boxes** slot above a column's stack, or the **+** next to the column
   name. Enter the box depth and how many. Boxes stack from the bottom of the drawer upward.
+- **Quick sizes:** under the size field are buttons for the common sizes, plus the sizes already in this
+  drawer (highlighted). Click one instead of typing. Sizes that no longer fit are greyed out.
 - **Edit or delete a column:** click its name above the drawer, or the **×** beside it.
 - **Delete a box:** hover over it and click the **×**.
 - **Reorder boxes:** drag a box onto another box in the same column. With the keyboard, select a box and
@@ -101,7 +106,7 @@ Reordering boxes does not change the files, so nothing goes out of date.
 | Sidebar group | What it controls |
 |---|---|
 | Drawer | Inside width and depth of the drawer. |
-| Boxes | Height, wall thickness and corner radius of every box. The radius must be larger than the wall. |
+| Boxes | Height, wall thickness and corner radius of every box. The radius must be larger than the wall. The buttons under Height pick a standard height: 40, 64.5, 90.5 or 105.5 mm. |
 | STL build | Curve quality, how many boxes to compile at once, whether the ZIP includes the OpenSCAD sources, and **Force rebuild**. |
 | Print bed | Bed size, margin kept free at the edges, gap between boxes, and whether boxes may be turned 90°. |
 | Slicer profiles | The PrusaSlicer print, printer and material profile names, brim width, supports, and binary G-code. |
@@ -120,7 +125,14 @@ and all others get 32 mm.
 ### Saving your work
 
 The drawer is saved in your browser automatically and comes back when you reopen the page. Use **Save project**
-to keep a copy as a file, and **Open project** to load one. **Clear** empties the drawer.
+to keep a copy as a file named after the drawer, and **Open project** to load one.
+
+By default **Save project** downloads the file through the browser. To save straight into a folder instead,
+click the gear next to it, then **Browse…** and pick the folder, for example your `DrawerJson` folder (or paste
+its full path). From then on
+Save project writes `<drawer name>.json` there and shows where it went. If a different file with that name is
+already there, it asks before replacing it. Clear the path to go back to downloading. A project file without a
+name takes the file's name. **Clear** empties the drawer.
 
 ## Where the files go
 

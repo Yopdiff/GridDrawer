@@ -220,3 +220,71 @@ def test_arrangement_keeps_gap_between_boxes_and_fewer_seed_beds():
                 apart_x = a["x"] + a["width"] + gap <= b["x"] or b["x"] + b["width"] + gap <= a["x"]
                 apart_y = a["y"] + a["depth"] + gap <= b["y"] or b["y"] + b["depth"] + gap <= a["y"]
                 assert apart_x or apart_y
+
+
+def test_file_label_makes_drawer_names_safe():
+    from core.naming import file_label
+    assert file_label("L5") == "L5"
+    assert file_label('  Top: left/right?  ') == "Top_ left_right_"
+    assert file_label("공구함 1") == "공구함 1"
+    assert file_label("  . ", "drawer") == "drawer"
+    assert len(file_label("a" * 100)) == 60
+
+
+def test_slice_files_are_prefixed_with_drawer_name(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "box.stl").write_bytes(b"test".ljust(84, b"\0"))
+
+    def fake_runner(command, **kwargs):
+        Path(command[command.index("--output") + 1]).write_bytes(b"bgcode")
+        return type("Result", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+    beds = [{"number": n, "placements": [{"filename": "box.stl", "x": 0, "y": 0}]} for n in (1, 2)]
+    result = slice_beds({"beds": beds}, source, tmp_path / "out", "prusa", runner=fake_runner, name="L5")
+    assert [item["filename"] for item in result["items"]] == ["L5-bed-1.bgcode", "L5-bed-2.bgcode"]
+    unnamed = slice_beds({"beds": beds[:1]}, source, tmp_path / "out2", "prusa", runner=fake_runner)
+    assert unnamed["items"][0]["filename"] == "bed-1.bgcode"
+
+
+def test_project_name_is_optional():
+    assert project().name == ""
+    named = Project.model_validate({"name": "L5", "drawer": {"width": 100, "depth": 100}})
+    assert named.name == "L5"
+
+
+def test_save_project_into_folder(tmp_path):
+    import pytest
+    from core.storage import SaveError, save_project
+    data = {"name": "L5: top", "drawer": {"width": 100, "depth": 100}, "columns": []}
+    path = save_project(data, str(tmp_path))
+    assert path.name == "L5_ top.json" and json.loads(path.read_text(encoding="utf-8"))["name"] == "L5: top"
+    with pytest.raises(FileExistsError):
+        save_project(data, str(tmp_path))
+    assert save_project(data, str(tmp_path), overwrite=True) == path
+    unnamed = save_project({**data, "name": ""}, str(tmp_path))
+    assert unnamed.name == "griddrawer-project.json"
+    for bad in ("", "relative/folder", str(tmp_path / "missing")):
+        with pytest.raises(SaveError):
+            save_project(data, bad)
+    with pytest.raises(ValueError):
+        save_project({"columns": "nope"}, str(tmp_path))  # not a project: nothing written
+
+
+def test_pick_folder_reports_choice_cancel_and_failure(tmp_path):
+    import pytest
+    from core.storage import SaveError, pick_folder
+    seen = []
+
+    def runner(output, code=0):
+        def run(command, **kwargs):
+            seen.append(command)
+            return type("Result", (), {"returncode": code, "stdout": output, "stderr": "boom"})()
+        return run
+
+    assert pick_folder(str(tmp_path), runner=runner(str(tmp_path))) == str(tmp_path.resolve())
+    assert seen[0][-1] == str(tmp_path)  # starts in the current folder
+    assert pick_folder("C:/missing/folder", runner=runner("")) is None  # cancelled
+    assert seen[1][-1] == ""  # a missing start folder is not passed on
+    with pytest.raises(SaveError):
+        pick_folder("", runner=runner("", code=1))

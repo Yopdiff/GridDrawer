@@ -25,6 +25,7 @@ let addingBoxesToColumn = null;
 function emptyProject() {
   return {
     version: 1,
+    name: '',
     drawer: { width: 580, depth: 580 },
     defaults: { height: 40, wall: 2, r: 4, cover_width: 32, cover_width_short: 26, short_depth_below: 45,
               cover_width_tiny: 13, tiny_depth_below: 40 },
@@ -163,6 +164,8 @@ function render() {
   const d = project.drawer, defs = project.defaults;
   $('drawerWidth').value = d.width; $('drawerDepth').value = d.depth;
   $('height').value = defs.height; $('wall').value = defs.wall; $('radius').value = defs.r;
+  showName();
+  renderHeightPresets();
 
   scale = computeScale();
   const canvas = $('canvas'), heads = $('columnHeads');
@@ -462,7 +465,6 @@ function renderBuild(data) {
   }
   const anyFile = items.some(item => item.status !== 'failed');
   $('zip').hidden = data.state === 'running' || !anyFile;
-  $('zip').href = `/api/build/zip?include_scad=${$('includeScad').checked}`;
 }
 
 async function build() {
@@ -599,7 +601,7 @@ async function sliceBeds() {
         print_profile: $('printProfile').value.trim(), printer_profile: $('printerProfile').value.trim(),
         material_profile: $('materialProfile').value.trim(),
         supports: $('supports').checked, binary_gcode: $('binaryGcode').checked,
-        brim_width: brimWidth(),
+        brim_width: brimWidth(), name: project.name || '',
       },
     });
     const data = await pollUntilDone('/api/slice', renderSlice, 800);
@@ -616,6 +618,93 @@ async function sliceBeds() {
   }
 }
 
+// ---------- drawer name (edited in place, like a document title) ----------
+
+// Same rules as core/naming.py file_label: Windows-reserved characters become '_'.
+function fileLabel(name, fallback = '') {
+  const label = (name || '').replace(/[<>:"\/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).replace(/[ .]+$/, '');
+  return label || fallback;
+}
+
+function showName() {
+  const input = $('drawerName');
+  if (document.activeElement !== input) input.value = project.name || '';
+  document.title = project.name ? `${project.name} · GridDrawer` : 'GridDrawer';
+}
+
+{
+  const input = $('drawerName');
+  let before = '';
+  input.addEventListener('focus', () => { before = input.value; input.select(); });
+  input.addEventListener('input', () => {
+    project.name = input.value; // names don't affect STLs or beds, so nothing goes out of date
+    store(STORE_PROJECT, JSON.stringify(project));
+    document.title = input.value.trim() ? `${input.value.trim()} · GridDrawer` : 'GridDrawer';
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') input.blur();
+    if (event.key === 'Escape') { input.value = before; input.dispatchEvent(new Event('input')); input.blur(); }
+  });
+  input.addEventListener('blur', () => {
+    project.name = input.value.trim();
+    store(STORE_PROJECT, JSON.stringify(project));
+    showName();
+  });
+}
+
+// Downloads carry the drawer name; set the link just before the browser follows it.
+$('zip').addEventListener('click', () => {
+  $('zip').href = `/api/build/zip?include_scad=${$('includeScad').checked}&name=${encodeURIComponent(project.name || '')}`;
+});
+$('sliceDebug').addEventListener('click', () => {
+  $('sliceDebug').href = `/api/slice/debug?name=${encodeURIComponent(project.name || '')}`;
+});
+
+// ---------- quick-pick sizes ----------
+
+// The sizes used most across the author's drawers. Sizes already in this drawer are added and highlighted.
+const COMMON_DEPTHS = [43.5, 58.5, 67.8, 84, 96, 109.5, 120, 145];
+const COMMON_WIDTHS = [62.5, 87.5, 113, 115];
+const STANDARD_HEIGHTS = [40, 64.5, 90.5, 105.5]; // the drawer heights boxes are made for
+
+function renderHeightPresets() {
+  const current = project.defaults.height;
+  $('heightPresets').innerHTML = STANDARD_HEIGHTS.map(value =>
+    `<button type="button" class="height-preset preset${value === current ? ' active' : ''}" data-height="${value}"` +
+    ` title="Box height ${fmt(value)} mm">${fmt(value)}</button>`).join('');
+}
+
+$('heightPresets').addEventListener('click', event => {
+  const chip = event.target.closest('.height-preset');
+  if (!chip || +chip.dataset.height === project.defaults.height) return;
+  $('height').value = chip.dataset.height;
+  $('height').dispatchEvent(new Event('change')); // same path as typing a height
+});
+
+function renderPresets(containerId, inputId, common, used, free, nextFocusId) {
+  const values = [...new Set([...common, ...used])].sort((a, b) => a - b);
+  const current = +$(inputId).value;
+  $(containerId).innerHTML = values.map(value =>
+    `<button type="button" class="preset${used.includes(value) ? ' used' : ''}${value === current ? ' active' : ''}"` +
+    ` data-value="${value}" data-input="${inputId}" data-next="${nextFocusId}"` +
+    `${value > free + 1e-9 ? ` disabled title="Only ${fmt(free)} mm is free"` : ''}>${fmt(value)}</button>`).join('');
+}
+
+document.addEventListener('click', event => {
+  const chip = event.target.closest('.preset[data-input]');
+  if (!chip || chip.disabled) return;
+  $(chip.dataset.input).value = chip.dataset.value;
+  for (const other of chip.parentElement.children) other.classList.toggle('active', other === chip);
+  const next = $(chip.dataset.next);
+  if (next.select) next.select(); else next.focus();
+});
+for (const [inputId, containerId] of [['boxDepth', 'depthPresets'], ['columnWidth', 'widthPresets']]) {
+  $(inputId).addEventListener('input', () => {
+    for (const chip of $(containerId).children) chip.classList.toggle('active', +chip.dataset.value === +$(inputId).value);
+  });
+}
+
 // ---------- dialogs ----------
 
 function openColumnDialog() {
@@ -627,6 +716,8 @@ function openColumnDialog() {
   $('columnCount').value = 1;
   $('deleteColumn').hidden = true;
   $('saveColumn').textContent = 'Add columns';
+  renderPresets('widthPresets', 'columnWidth', COMMON_WIDTHS, project.columns.map(c => c.width),
+                project.drawer.width - usedWidth(), 'columnCount');
   $('columnDialog').showModal();
   $('columnWidth').select();
 }
@@ -640,6 +731,8 @@ function openColumnEditor(index) {
   $('columnDialogHint').textContent = 'Changing the width changes the length of every box in this column.';
   $('deleteColumn').hidden = false;
   $('saveColumn').textContent = 'Save changes';
+  renderPresets('widthPresets', 'columnWidth', COMMON_WIDTHS, project.columns.map(c => c.width),
+                project.drawer.width - usedWidth() + project.columns[index].width, 'saveColumn');
   $('columnDialog').showModal();
   $('columnWidth').select();
 }
@@ -652,6 +745,9 @@ function openBoxDialog(columnIndex) {
   $('boxDialogHint').textContent =
     `Boxes stack from the bottom of the column upward. ${fmt(project.drawer.depth - usedDepth(column))} mm is free.`;
   $('boxCount').value = 1;
+  renderPresets('depthPresets', 'boxDepth', COMMON_DEPTHS,
+                project.columns.flatMap(c => c.boxes.map(row => row.depth)),
+                project.drawer.depth - usedDepth(column), 'boxCount');
   $('boxDialog').showModal();
   $('boxDepth').select();
 }
@@ -717,19 +813,106 @@ $('slice').onclick = sliceBeds;
 
 $('load').onclick = async () => {
   if (project.columns.length && !confirm('Replace the current drawer with the example?')) return;
-  setProject(await api('/api/example'));
+  const example = await api('/api/example');
+  setProject({ ...example, name: example.name || 'Example' });
 };
 $('clear').onclick = () => {
   if (project.columns.length && !confirm('Remove every column and box?')) return;
   setProject(emptyProject());
 };
-$('save').onclick = () => {
+// Save project: straight into the chosen folder (set with the gear), or a browser download when none is set.
+const STORE_SAVE_FOLDER = 'griddrawer.saveFolder';
+let lastSavedPath = null; // replacing the file this page saved last needs no confirmation
+
+function downloadProject() {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }));
-  link.download = 'griddrawer-project.json';
+  link.download = `${fileLabel(project.name, 'griddrawer-project')}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+function setSaveNote(text, isError = false) {
+  $('saveNote').hidden = !text;
+  $('saveNote').textContent = text;
+  $('saveNote').classList.toggle('error', isError);
+}
+
+function showSaveTarget() {
+  const folder = stored(STORE_SAVE_FOLDER);
+  $('save').title = folder ? `Saves to ${folder}` : 'Downloads through the browser';
+}
+
+async function saveToFolder(folder, overwrite) {
+  const response = await fetch('/api/project/save', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ project, folder, overwrite }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 409) return { exists: data.detail.path };
+  if (!response.ok) throw new Error(describeError(data.detail));
+  return data;
+}
+
+$('save').onclick = async () => {
+  const folder = stored(STORE_SAVE_FOLDER);
+  if (!folder) { downloadProject(); return; }
+  try {
+    let result = await saveToFolder(folder, false);
+    if (result.exists) {
+      const name = result.exists.split(/[\\/]/).pop();
+      if (result.exists !== lastSavedPath && !confirm(`${name} already exists in\n${folder}\n\nReplace it?`)) return;
+      result = await saveToFolder(folder, true);
+    }
+    lastSavedPath = result.path;
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSaveNote(`Saved ${result.path} at ${time}`);
+  } catch (error) {
+    setSaveNote(`Not saved: ${error.message}`, true);
+  }
 };
+
+$('saveSettings').onclick = () => {
+  $('saveFolder').value = stored(STORE_SAVE_FOLDER) || '';
+  $('saveFileExample').textContent = `${fileLabel(project.name, 'griddrawer-project')}.json`;
+  $('saveError').textContent = '';
+  $('saveDialog').showModal();
+  $('saveFolder').select();
+};
+$('cancelSaveFolder').onclick = () => $('saveDialog').close();
+// The system folder picker opens on this PC (the server runs here); a chosen folder is used right away.
+$('browseFolder').onclick = async () => {
+  const button = $('browseFolder');
+  button.disabled = true;
+  button.textContent = 'Choosing…';
+  $('saveError').textContent = '';
+  try {
+    const { folder } = await api('/api/folder/browse', { initial: $('saveFolder').value.trim() });
+    if (folder) { $('saveFolder').value = folder; $('saveForm').requestSubmit(); }
+  } catch (error) {
+    $('saveError').textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Browse…';
+  }
+};
+$('saveForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const text = $('saveFolder').value.trim();
+  try {
+    const folder = text ? (await api('/api/folder', { folder: text })).folder : '';
+    if (folder) store(STORE_SAVE_FOLDER, folder);
+    else { try { localStorage.removeItem(STORE_SAVE_FOLDER); } catch { /* optional */ } }
+    lastSavedPath = null;
+    showSaveTarget();
+    setSaveNote(folder ? `Save project now saves into ${folder}` : 'Save project now downloads through the browser.');
+    $('saveDialog').close();
+  } catch (error) {
+    $('saveError').textContent = error.message;
+  }
+});
+showSaveTarget();
+
 $('open').onclick = () => $('openFile').click();
 $('openFile').onchange = async event => {
   const file = event.target.files[0];
@@ -738,6 +921,7 @@ $('openFile').onchange = async event => {
   try {
     const next = JSON.parse(await file.text());
     await api('/api/validate', next); // rejects files that are not a project
+    if (!next.name) next.name = file.name.replace(/\.json$/i, '');
     setProject(loadedProject(next));
   } catch (error) {
     alert(`Could not open that project file.\n${error.message}`);

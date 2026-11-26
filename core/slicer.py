@@ -102,6 +102,7 @@ def slice_beds(
     runner=subprocess.run,
     workers: int = 2,
     on_progress=None,
+    name: str = "",
 ) -> dict:
     output_dir.mkdir(parents=True, exist_ok=True)
     beds = arrangement.get("beds", [])
@@ -109,8 +110,9 @@ def slice_beds(
 
     def one(bed: dict) -> dict:
         number = int(bed["number"])
-        merged = output_dir / f"bed-{number}.stl"
-        output = output_dir / f"bed-{number}.bgcode" if binary_gcode else output_dir / f"bed-{number}.gcode"
+        stem = f"{name}-bed-{number}" if name else f"bed-{number}"
+        merged = output_dir / f"{stem}.stl"
+        output = output_dir / f"{stem}.bgcode" if binary_gcode else output_dir / f"{stem}.gcode"
         command = [
             exe, "--export-gcode", "--dont-arrange", "--output", str(output),
             "--print-profile", print_profile, "--printer-profile", printer_profile,

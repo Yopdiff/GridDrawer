@@ -31,6 +31,30 @@ body {
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 20px; letter-spacing: -.01em; }
 h2 { font-size: 20px; }
+
+/* Drawer name: looks like a heading, edits in place like a document title. */
+.title-input {
+  font: inherit; font-size: 20px; font-weight: 700; color: var(--text);
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  padding: 1px 6px; margin-left: -7px; width: min(100%, 26ch); text-overflow: ellipsis;
+}
+.title-input:hover { border-color: var(--line-strong); }
+.title-input:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+.title-input::placeholder { color: var(--muted); }
+
+/* Quick-pick sizes in the add dialogs. */
+.presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -4px; }
+.presets:empty { display: none; }
+.sidebar-presets { margin-top: 8px; }
+.preset {
+  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--text); cursor: pointer;
+}
+.preset:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.preset.used { background: var(--accent-soft); border-color: var(--accent); }
+.preset.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.preset:disabled { opacity: .4; cursor: not-allowed; }
 h3 { font-size: 14px; }
 .muted { color: var(--muted); }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
@@ -115,6 +139,18 @@ input, select {
 .pill.missing::before { background: var(--bad); }
 .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .button-grid button { padding: 6px 8px; font-size: 13px; }
+/* Save project + gear, joined like one split button. */
+.split { display: flex; min-width: 0; }
+.split > button { white-space: nowrap; }
+.split > button:first-child { flex: 1; min-width: 0; padding-inline: 4px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > button.gear { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+button.gear { display: grid; place-items: center; padding: 0; width: 28px; flex: none; color: var(--muted); }
+button.gear:hover { color: var(--accent); }
+.save-note { font-size: 11.5px; margin-top: -4px; overflow-wrap: anywhere; }
+.save-note.error { color: var(--bad); }
+.folder-row { display: flex; gap: 6px; margin-top: -6px; }
+#saveFolder { width: min(52ch, 60vw); }
+#browseFolder { white-space: nowrap; }
 
 .group { border-top: 1px solid var(--line); padding-top: 10px; }
 .group > summary {

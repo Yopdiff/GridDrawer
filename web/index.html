@@ -19,10 +19,14 @@
   <div class="button-grid">
     <button id="load" type="button">Load example</button>
     <button id="clear" type="button">Clear</button>
-    <button id="save" type="button">Save project</button>
+    <div class="split">
+      <button id="save" type="button">Save project</button>
+      <button id="saveSettings" class="gear" type="button" title="Choose the save folder" aria-label="Save folder settings"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
     <button id="open" type="button">Open project</button>
     <input id="openFile" type="file" accept=".json,application/json" hidden>
   </div>
+  <p id="saveNote" class="save-note muted" hidden></p>
 
   <details class="group" open>
     <summary>Drawer <small>mm</small></summary>
@@ -39,6 +43,7 @@
       <label>Wall <input id="wall" type="number" min=".1" step=".1"></label>
       <label>Radius <input id="radius" type="number" min=".1" step=".1"></label>
     </div>
+    <div id="heightPresets" class="presets sidebar-presets" aria-label="Standard box heights"></div>
   </details>
 
   <details class="group" open>
@@ -82,7 +87,8 @@
 <main>
   <header class="topbar">
     <div>
-      <h2>Your drawer</h2>
+      <input id="drawerName" class="title-input" placeholder="Untitled drawer" maxlength="60"
+             spellcheck="false" autocomplete="off" aria-label="Drawer name" title="Click to rename">
       <div id="summary" class="chips"></div>
     </div>
     <button id="addColumn" class="primary" type="button">+ Add column</button>
@@ -177,6 +183,7 @@
     <label>Column width (mm)
       <input id="columnWidth" type="number" min="1" step=".1" value="115" required>
     </label>
+    <div id="widthPresets" class="presets" aria-label="Common column widths"></div>
     <label id="columnCountLabel">How many columns
       <input id="columnCount" type="number" min="1" max="50" step="1" value="1" required>
     </label>
@@ -190,12 +197,31 @@
   </form>
 </dialog>
 
+<dialog id="saveDialog">
+  <form id="saveForm">
+    <h3>Save folder</h3>
+    <label for="saveFolder">Save projects into this folder</label>
+    <div class="folder-row">
+      <input id="saveFolder" placeholder="C:\Users\you\Documents\Drawers" spellcheck="false" autocomplete="off">
+      <button type="button" id="browseFolder">Browse…</button>
+    </div>
+    <p class="muted">Save project then writes <b id="saveFileExample">drawer.json</b> straight into this folder,
+      named after the drawer. Leave it empty to download through the browser instead.</p>
+    <p class="dialog-error" id="saveError"></p>
+    <div class="dialog-actions">
+      <button type="button" id="cancelSaveFolder">Cancel</button>
+      <button type="submit" class="primary">Use this folder</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="boxDialog">
   <form id="boxForm">
     <h3 id="boxDialogTitle">Add boxes</h3>
     <label>Box depth (mm)
       <input id="boxDepth" type="number" min="1" step=".1" value="50" required>
     </label>
+    <div id="depthPresets" class="presets" aria-label="Common box depths"></div>
     <label>How many boxes
       <input id="boxCount" type="number" min="1" max="100" step="1" value="1" required>
     </label>
