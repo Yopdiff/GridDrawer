@@ -46,6 +46,8 @@ def move_box(project: Project, column_index: int, i: int, j: int) -> Project:
 
 def cover_width_for(project: Project, depth: float) -> float:
     d = project.defaults
+    if depth < d.tiny_depth_below:
+        return d.cover_width_tiny
     return d.cover_width_short if depth < d.short_depth_below else d.cover_width
 
 

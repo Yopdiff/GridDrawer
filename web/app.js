@@ -26,7 +26,8 @@ function emptyProject() {
   return {
     version: 1,
     drawer: { width: 580, depth: 580 },
-    defaults: { height: 40, wall: 2, r: 4, cover_width: 32, cover_width_short: 26, short_depth_below: 45 },
+    defaults: { height: 40, wall: 2, r: 4, cover_width: 32, cover_width_short: 26, short_depth_below: 45,
+              cover_width_tiny: 13, tiny_depth_below: 40 },
     columns: [],
   };
 }
@@ -191,7 +192,8 @@ function render() {
     let y = 0, index = 0;
     for (const row of column.boxes) {
       const key = `${fmt(row.depth)}X${fmt(column.width)}`;
-      const cover = row.depth < defs.short_depth_below ? defs.cover_width_short : defs.cover_width;
+      const cover = row.depth < defs.tiny_depth_below ? defs.cover_width_tiny
+        : row.depth < defs.short_depth_below ? defs.cover_width_short : defs.cover_width;
       const height = Math.max(12, row.depth * scale - 2);
       for (let q = 0; q < row.qty; q++, index++) {
         const box = make('div', 'box' + (y + row.depth > d.depth + 1e-9 ? ' overflow' : ''));

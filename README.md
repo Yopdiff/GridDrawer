@@ -114,7 +114,8 @@ to turn it off. Brims of neighbouring boxes must not touch, so the box gap defau
 brim wider than half the box gap, or wider than the edge margin, Slice stays greyed out until you widen them
 and arrange again.
 
-Boxes shallower than 45 mm get a 26 mm cover; all others get 32 mm.
+Boxes shallower than 40 mm get a 13 mm cover so a finger still fits, boxes from 40 up to 45 mm get 26 mm,
+and all others get 32 mm.
 
 ### Saving your work
 

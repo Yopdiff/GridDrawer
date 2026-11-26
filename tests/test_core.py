@@ -27,6 +27,8 @@ def test_seed_counts_and_plan():
 
 def test_cover_and_names():
     p = project()
+    assert cover_width_for(p, 36.5) == 13  # under 40 mm: room for a finger
+    assert cover_width_for(p, 40) == 26
     assert cover_width_for(p, 43.5) == 26
     assert cover_width_for(p, 45) == 32
     assert "43.5X87.5.stl" in {stl_filename(job.spec) for job in plan(p)}

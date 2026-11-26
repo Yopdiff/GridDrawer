@@ -160,7 +160,9 @@ Pydantic v2 models; the JSON below is also the project save-file format.
   "defaults": { "height": 40, "wall": 2, "r": 4,
                 "cover_width": 32,                    // normal cover
                 "cover_width_short": 26,              // for shallow boxes
-                "short_depth_below": 45 },            // depth < 45 mm -> short cover
+                "short_depth_below": 45,              // depth < 45 mm -> short cover
+                "cover_width_tiny": 13,               // for very shallow boxes
+                "tiny_depth_below": 40 },             // depth < 40 mm -> tiny cover
   "columns": [
     { "name": "Col 1", "width": 115,                 // -> scad length
       "boxes": [
@@ -190,13 +192,16 @@ Derived values (`core/layout.py`, `place(project) -> list[Placement]`, `stats(pr
 Every box has the cover. Its width depends on the box depth:
 
 ```
-cover_width = 26  if depth < 45
-            = 32  otherwise          # depth of exactly 45 uses 32
+cover_width = 13  if depth < 40     # leaves room for a finger
+            = 26  if depth < 45
+            = 32  otherwise          # exact boundaries (40, 45) take the larger cover
 ```
 
-The three numbers live in the project's `defaults`; the page has no fields for them, so change them by
-editing a saved project file. In the author's drawer only the `43.5`-deep boxes use the short
-cover (17.5 mm opening instead of 11.5 mm).
+The cover is measured from the box's outer face, so the finger opening is `depth - wall - cover`.
+The five numbers live in the project's `defaults`; the page has no fields for them, so change them by
+editing a saved project file. Older project files without the two tiny-cover fields get 13 and 40.
+In the author's drawers the `43.5`-deep boxes use the short cover (15.5 mm opening instead of 9.5 mm)
+and a `36.5`-deep box uses the tiny cover (21.5 mm opening instead of 8.5 mm).
 
 ---
 

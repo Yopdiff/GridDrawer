@@ -26,6 +26,8 @@ class Defaults(BaseModel):
     cover_width: float = 32
     cover_width_short: float = 26
     short_depth_below: float = 45
+    cover_width_tiny: float = 13     # very shallow boxes: leave room for a finger
+    tiny_depth_below: float = 40
 
 
 class Project(BaseModel):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .layout import place, stats
+from .layout import cover_width_for, place, stats
 from .models import Issue, Project
 
 
@@ -24,7 +24,7 @@ def validate(project: Project) -> list[Issue]:
         for ri, row in enumerate(column.boxes):
             if row.depth <= 2 * d.wall:
                 issues.append(Issue(level="error", msg="Box depth is too small for the wall thickness.", where=f"columns[{ci}].boxes[{ri}]"))
-            cover = d.cover_width_short if row.depth < d.short_depth_below else d.cover_width
+            cover = cover_width_for(project, row.depth)
             if cover >= row.depth - d.wall:
                 issues.append(Issue(level="error", msg="Cover is too wide for this box depth.", where=f"columns[{ci}].boxes[{ri}]"))
             if row.depth < 20 or row.depth > 250 or column.width < 20 or column.width > 250:
