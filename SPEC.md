@@ -313,6 +313,9 @@ The seed project with default settings produces no errors.
 * A box that fits the usable area (bed minus `margin` on each side) in neither orientation goes to `failed`.
 * Shelf packing: each item goes onto the best-fitting existing shelf, else a new shelf on an existing bed,
   else a new bed. Boxes may be rotated 90 degrees when allowed. `gap` separates neighbours; the default 10 mm leaves room for two 5 mm brims.
+  The gap goes only between boxes and between shelves, never after the last box of a shelf or beside the
+  margin, so a row may fill the usable width exactly. A box that passed the fit check always gets a bed.
+  The result is a heuristic, not a guaranteed minimum: the seed drawer takes 9 beds at the default gap.
 * Two sort orders are tried (by area, by longest side); the result with the fewest beds wins, ties broken by
   less wasted shelf area.
 * Returns `{bed: {width, depth, margin, gap}, beds: [{number, placements: [{filename, copy, x, y, width, depth,
@@ -495,6 +498,9 @@ All tests use the seed project or small hand-made STLs; none needs OpenSCAD or P
    `--binary-gcode=0` for text G-code, and `--brim-type no_brim` when the brim is 0.
 10. **Build cache:** a second build of the same project compiles nothing; all 19 items are `cached`.
 11. **Slice progress:** `on_progress` fires once per bed and results come back in bed order.
+12. **Row end:** two 115 mm boxes with a 10 mm gap fill the 240 mm usable width in one row.
+13. **Near-bed-size box:** a 235 × 195 mm box is placed, not dropped.
+14. **Spacing:** the seed drawer packs onto 9 beds and every pair of boxes on a bed is at least `gap` apart.
 
 Not covered by tests: the HTTP routes, the ZIP, failure isolation in a build, and a real OpenSCAD compile.
 

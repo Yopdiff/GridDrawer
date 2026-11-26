@@ -188,3 +188,33 @@ def test_slice_reports_progress_in_bed_order(tmp_path):
                         on_progress=seen.append)
     assert len(seen) == 3
     assert [item["bed"] for item in result["items"]] == [1, 2, 3]
+
+
+def _one_column(width, boxes):
+    return Project.model_validate({"drawer": {"width": 400, "depth": 400},
+                                   "columns": [{"name": "c", "width": width, "boxes": boxes}]})
+
+
+def test_arrangement_uses_the_last_gap_of_a_row():
+    # 115 + 10 + 115 = 240 is exactly the usable width: both boxes share one row on one bed.
+    result = arrange(_one_column(115, [{"depth": 119, "qty": 2}]), allow_rotation=False)
+    assert len(result["beds"]) == 1
+    assert [item["x"] for item in result["beds"][0]["placements"]] == [5, 130]
+
+
+def test_arrangement_places_box_nearly_as_large_as_the_bed():
+    result = arrange(_one_column(235, [{"depth": 195, "qty": 1}]))
+    assert result["placed"] == 1 and not result["failed"] and len(result["beds"]) == 1
+
+
+def test_arrangement_keeps_gap_between_boxes_and_fewer_seed_beds():
+    result = arrange(project())
+    assert result["placed"] == 42 and len(result["beds"]) == 9
+    gap = result["bed"]["gap"]
+    for bed in result["beds"]:
+        boxes = bed["placements"]
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                apart_x = a["x"] + a["width"] + gap <= b["x"] or b["x"] + b["width"] + gap <= a["x"]
+                apart_y = a["y"] + a["depth"] + gap <= b["y"] or b["y"] + b["depth"] + gap <= a["y"]
+                assert apart_x or apart_y

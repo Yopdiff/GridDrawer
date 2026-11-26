@@ -67,7 +67,8 @@ def _pack(items, usable_width, usable_depth, margin, gap, allow_rotation):
         for bed_index, bed in enumerate(beds):
             for shelf_index, shelf in enumerate(bed["shelves"]):
                 for placed_width, placed_depth, rotated in _item_orientations(width, depth, allow_rotation):
-                    if placed_width + gap <= usable_width - shelf["used_width"] and placed_depth <= shelf["height"]:
+                    # used_width already includes the gap after the previous box; no gap is needed after the last one.
+                    if placed_width <= usable_width - shelf["used_width"] and placed_depth <= shelf["height"]:
                         score = (0, shelf["height"] - placed_depth, usable_width - shelf["used_width"] - placed_width)
                         if best is None or score < best[0]:
                             best = (score, bed_index, shelf_index, placed_width, placed_depth, rotated)
@@ -78,19 +79,14 @@ def _pack(items, usable_width, usable_depth, margin, gap, allow_rotation):
                     if best is None or score < best[0]:
                         best = (score, bed_index, None, placed_width, placed_depth, rotated)
         if best is None:
+            # arrange() only passes boxes that pass _fits, so one orientation always fits an empty bed.
+            placed_width, placed_depth, rotated = next(
+                candidate
+                for candidate in _item_orientations(width, depth, allow_rotation)
+                if candidate[0] <= usable_width and candidate[1] <= usable_depth
+            )
             beds.append({"shelves": [], "placements": []})
             bed_index = len(beds) - 1
-            orientation = next(
-                (
-                    candidate
-                    for candidate in _item_orientations(width, depth, allow_rotation)
-                    if candidate[0] + gap <= usable_width and candidate[1] + gap <= usable_depth
-                ),
-                None,
-            )
-            if orientation is None:
-                continue
-            placed_width, placed_depth, rotated = orientation
             shelf_index = None
         else:
             _, bed_index, shelf_index, placed_width, placed_depth, rotated = best
