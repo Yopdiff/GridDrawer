@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "name": "L7",
   "drawer": {
     "width": 580,
     "depth": 580
@@ -10,7 +11,9 @@
     "r": 4,
     "cover_width": 32,
     "cover_width_short": 26,
-    "short_depth_below": 45
+    "short_depth_below": 45,
+    "cover_width_tiny": 13,
+    "tiny_depth_below": 40
   },
   "columns": [
     {
@@ -81,14 +84,31 @@
         },
         {
           "depth": 120,
-          "qty": 4
+          "qty": 2
+        },
+        {
+          "depth": 96,
+          "qty": 1
+        },
+        {
+          "depth": 145,
+          "qty": 1
         }
       ]
     },
     {
       "name": "Col 5",
       "width": 87.5,
-      "boxes": []
+      "boxes": [
+        {
+          "depth": 84,
+          "qty": 1
+        },
+        {
+          "depth": 120,
+          "qty": 4
+        }
+      ]
     }
   ]
 }
